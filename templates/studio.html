@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelForge — Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #15151f;
+    --border: #1e1e2e;
+    --border2: #252535;
+    --accent: #7fff6e;
+    --accent2: #ff6b6b;
+    --accent3: #6ebbff;
+    --text: #e8e8f0;
+    --muted: #6b6b7e;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(127,255,110,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(127,255,110,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  .header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .header-logo {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .header-sep { width: 1px; height: 24px; background: var(--border2); }
+
+  .header-op {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  #activeOpLabel {
+    color: var(--accent);
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .header-right {
+    margin-left: auto;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0a0f;
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+
+  .btn-primary:hover { background: #fff; border-color: #fff; color: #0a0a0f; }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.3s;
+  }
+  .status-dot.processing { background: #ffd600; animation: pulse 0.8s ease infinite; }
+  .status-dot.done { background: var(--accent); }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Layout */
+  .studio {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar::-webkit-scrollbar { width: 3px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .sidebar-section {
+    padding: 14px 16px 8px;
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .op-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(30,30,46,0.5);
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .op-item::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .op-item:hover { background: var(--surface2); }
+  .op-item.active { background: var(--surface2); }
+  .op-item.active::before { opacity: 1; }
+
+  .op-icon {
+    font-size: 20px;
+    width: 28px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .op-name {
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .op-item.active .op-name { color: var(--accent); }
+
+  /* Canvas area */
+  .canvas-area {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .img-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 10px 20px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .panel-divider {
+    width: 1px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .img-container {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+    position: relative;
+  }
+
+  .img-container img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 60px rgba(0,0,0,0.6);
+  }
+
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  .placeholder .big { font-size: 48px; }
+
+  /* Controls panel */
+  .controls-panel {
+    width: 260px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .controls-panel::-webkit-scrollbar { width: 3px; }
+  .controls-panel::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .ctrl-header {
+    padding: 16px 20px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ctrl-group {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ctrl-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .ctrl-val {
+    color: var(--accent);
+    font-size: 11px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--border2);
+    outline: none;
+    cursor: pointer;
+    margin: 6px 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  .ctrl-select, .ctrl-radio-group {
+    width: 100%;
+  }
+
+  .ctrl-select select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .ctrl-select select:focus { border-color: var(--accent); }
+
+  .ctrl-radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ctrl-radio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .ctrl-radio:hover { border-color: var(--border2); }
+  .ctrl-radio.selected { border-color: var(--accent); background: rgba(127,255,110,0.05); }
+
+  .ctrl-radio input { display: none; }
+
+  .radio-dot {
+    width: 10px; height: 10px;
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .ctrl-radio.selected .radio-dot {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .radio-label { font-size: 11px; letter-spacing: 0.5px; }
+
+  .apply-btn {
+    margin: 20px;
+    padding: 14px;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+  }
+
+  .apply-btn:hover { background: #fff; transform: scale(1.02); }
+  .apply-btn:disabled { background: var(--border2); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    backdrop-filter: blur(4px);
+  }
+
+  .loading-overlay.show { opacity: 1; pointer-events: all; }
+
+  .spinner {
+    width: 60px; height: 60px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 16px;
+  }
+
+  .loading-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--accent);
+    padding: 12px 20px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    z-index: 200;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-left-color: var(--accent2); }
+
+  /* Compare mode */
+  .compare-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 20px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .compare-label {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  .compare-btn {
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .compare-btn.active { border-color: var(--accent3); color: var(--accent3); }
+
+  /* History strip */
+  .history-strip {
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding: 12px 20px;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    min-height: 76px;
+    align-items: center;
+  }
+
+  .history-strip::-webkit-scrollbar { height: 2px; }
+  .history-strip::-webkit-scrollbar-thumb { background: var(--border2); }
+
+  .hist-item {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: all 0.2s;
+  }
+
+  .hist-item:hover, .hist-item.current { opacity: 1; }
+  .hist-item.current img { border-color: var(--accent); }
+
+  .hist-item img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border: 1px solid var(--border2);
+    border-radius: 2px;
+  }
+
+  .hist-name {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    max-width: 50px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-logo">PixelForge</div>
+  <div class="header-sep"></div>
+  <div class="header-op">Operation: <span id="activeOpLabel">—</span></div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <button class="btn" onclick="window.location.href='/'">← New Image</button>
+    <button class="btn btn-primary" id="downloadBtn" onclick="downloadResult()">Download</button>
+  </div>
+</div>
+
+<!-- Studio -->
+<div class="studio">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">Operations</div>
+    <div id="opList"></div>
+  </div>
+
+  <!-- Canvas Area -->
+  <div class="canvas-area" style="flex-direction:column;">
+    <div class="compare-bar">
+      <span class="compare-label">View:</span>
+      <button class="compare-btn active" id="btnSplit" onclick="setView('split')">Split</button>
+      <button class="compare-btn" id="btnOriginal" onclick="setView('original')">Original</button>
+      <button class="compare-btn" id="btnResult" onclick="setView('result')">Result</button>
+    </div>
+
+    <div style="flex:1; display:flex; overflow:hidden;">
+      <!-- Original -->
+      <div class="img-panel" id="panelOrig">
+        <div class="panel-header">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;"></span>
+          Original
+        </div>
+        <div class="img-container">
+          <img id="origImg" alt="original" style="display:none;">
+          <div class="placeholder" id="origPlaceholder">
+            <div class="big">⬡</div>
+            <div>No image loaded</div>
+            <a href="/" style="color:var(--accent);font-size:11px;">← Go back</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-divider" id="panelDivider"></div>
+
+      <!-- Result -->
+      <div class="img-panel" id="panelResult">
+        <div class="panel-header">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;" id="resultDot"></span>
+          Result
+        </div>
+        <div class="img-container">
+          <img id="resultImg" alt="result" style="display:none;">
+          <div class="placeholder" id="resultPlaceholder">
+            <div class="big">◈</div>
+            <div>Select an operation</div>
+            <div style="font-size:10px; margin-top:4px;">from the sidebar</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Strip -->
+    <div class="history-strip" id="historyStrip">
+      <div style="font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;flex-shrink:0;">History</div>
+      <div id="histItems" style="display:flex;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Controls Panel -->
+  <div class="controls-panel">
+    <div class="ctrl-header" id="ctrlTitle">Controls</div>
+    <div id="ctrlBody">
+      <div style="padding:20px;font-size:11px;color:var(--muted);letter-spacing:1px;line-height:1.8;">
+        Select an operation<br>from the sidebar<br>to see controls.
+      </div>
+    </div>
+    <button class="apply-btn" id="applyBtn" onclick="applyOperation()" disabled>Apply Operation</button>
+  </div>
+
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-inner">
+    <div class="spinner"></div>
+    <div class="loading-text">Processing...</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ────────────────────────────────
+// OPERATIONS CONFIG
+// ────────────────────────────────
+const OPERATIONS = [
+  {
+    id: 'grayscale', name: 'Grayscale', icon: '◐',
+    desc: 'Convert to luminance',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Mode</div>
+      <div class="ctrl-radio-group">
+        ${radio('gs_mode','luminance','Luminance (weighted)',true)}
+        ${radio('gs_mode','average','Average')}
+      </div>
+    </div>`,
+    params: () => ({})
+  },
+  {
+    id: 'blur', name: 'Gaussian Blur', icon: '◌',
+    desc: 'Smooth using Gaussian kernel',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Radius <span class="ctrl-val" id="vRadius">3</span></div>
+      ${slider('radius',0.5,20,3,0.5,'vRadius')}
+    </div>`,
+    params: () => ({ radius: getVal('radius') })
+  },
+  {
+    id: 'sharpen', name: 'Sharpen', icon: '◇',
+    desc: 'Unsharp mask enhancement',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Strength <span class="ctrl-val" id="vStrength">2</span></div>
+      ${slider('strength',0.5,5,2,0.1,'vStrength')}
+    </div>`,
+    params: () => ({ strength: getVal('strength') })
+  },
+  {
+    id: 'edge_detection', name: 'Edge Detection', icon: '◈',
+    desc: 'Detect structural edges',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Algorithm</div>
+      <div class="ctrl-radio-group">
+        ${radio('ed_method','canny','Canny',true)}
+        ${radio('ed_method','sobel','Sobel')}
+        ${radio('ed_method','laplacian','Laplacian')}
+      </div>
+    </div>
+    <div class="ctrl-group" id="cannyCtrl">
+      <div class="ctrl-label">Low threshold <span class="ctrl-val" id="vT1">50</span></div>
+      ${slider('t1',0,150,50,1,'vT1')}
+      <div class="ctrl-label" style="margin-top:12px">High threshold <span class="ctrl-val" id="vT2">150</span></div>
+      ${slider('t2',50,300,150,1,'vT2')}
+    </div>`,
+    params: () => ({ method: getRadio('ed_method'), t1: getVal('t1'), t2: getVal('t2') })
+  },
+  {
+    id: 'histogram_eq', name: 'Histogram EQ', icon: '▨',
+    desc: 'Equalize image histogram',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Method</div>
+      <div class="ctrl-radio-group">
+        ${radio('heq_mode','global','Global EQ',true)}
+        ${radio('heq_mode','clahe','CLAHE (adaptive)')}
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">CLAHE clip <span class="ctrl-val" id="vClip">2</span></div>
+      ${slider('clip',1,8,2,0.5,'vClip')}
+    </div>`,
+    params: () => ({ mode: getRadio('heq_mode'), clip: getVal('clip') })
+  },
+  {
+    id: 'sampling', name: 'Sampling', icon: '⊞',
+    desc: 'Downsample & upsample',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Scale factor <span class="ctrl-val" id="vFactor">0.25</span>×</div>
+      ${slider('factor',0.05,0.9,0.25,0.05,'vFactor')}
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Interpolation</div>
+      <div class="ctrl-select">
+        <select id="interp">
+          <option value="nearest">Nearest Neighbor</option>
+          <option value="bilinear" selected>Bilinear</option>
+          <option value="bicubic">Bicubic</option>
+        </select>
+      </div>
+    </div>`,
+    params: () => ({ factor: getVal('factor'), interp: document.getElementById('interp')?.value })
+  },
+  {
+    id: 'quantization', name: 'Quantization', icon: '▦',
+    desc: 'Reduce intensity levels',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Levels <span class="ctrl-val" id="vLevels">4</span></div>
+      ${slider('levels',2,64,4,1,'vLevels')}
+    </div>`,
+    params: () => ({ levels: Math.round(getVal('levels')) })
+  },
+  {
+    id: 'fft_lowpass', name: 'FFT Lowpass', icon: '∿',
+    desc: 'Frequency domain filtering',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Cutoff <span class="ctrl-val" id="vCutoff">0.1</span></div>
+      ${slider('cutoff',0.01,0.5,0.1,0.01,'vCutoff')}
+    </div>`,
+    params: () => ({ cutoff: getVal('cutoff') })
+  },
+  {
+    id: 'restoration', name: 'Restoration', icon: '◎',
+    desc: 'Remove noise & artifacts',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Method</div>
+      <div class="ctrl-radio-group">
+        ${radio('rst_method','denoise','NL-Means Denoise',true)}
+        ${radio('rst_method','median','Median Filter')}
+        ${radio('rst_method','bilateral','Bilateral Filter')}
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Strength <span class="ctrl-val" id="vRstr">10</span></div>
+      ${slider('rstr',1,30,10,1,'vRstr')}
+      <div class="ctrl-label" style="margin-top:12px">Kernel size <span class="ctrl-val" id="vKsize">5</span></div>
+      ${slider('ksize',3,15,5,2,'vKsize')}
+    </div>`,
+    params: () => ({
+      method: getRadio('rst_method'),
+      strength: getVal('rstr'),
+      ksize: Math.round(getVal('ksize')),
+      sigma_color: 75, sigma_space: 75
+    })
+  },
+  {
+    id: 'color_processing', name: 'Color Processing', icon: '◉',
+    desc: 'Color space manipulation',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">Mode</div>
+      <div class="ctrl-radio-group">
+        ${radio('clr_mode','enhance','Enhance',true)}
+        ${radio('clr_mode','invert','Invert')}
+        ${radio('clr_mode','sepia','Sepia')}
+        ${radio('clr_mode','channel_split','Channel Split')}
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Saturation <span class="ctrl-val" id="vSat">1.5</span></div>
+      ${slider('sat',0,3,1.5,0.1,'vSat')}
+      <div class="ctrl-label" style="margin-top:12px">Brightness <span class="ctrl-val" id="vBright">1</span></div>
+      ${slider('bright',0.1,3,1,0.1,'vBright')}
+      <div class="ctrl-label" style="margin-top:12px">Contrast <span class="ctrl-val" id="vContrast">1</span></div>
+      ${slider('contrast',0.1,3,1,0.1,'vContrast')}
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Channel</div>
+      <div class="ctrl-select">
+        <select id="channel">
+          <option value="red">Red</option>
+          <option value="green">Green</option>
+          <option value="blue">Blue</option>
+        </select>
+      </div>
+    </div>`,
+    params: () => ({
+      mode: getRadio('clr_mode'),
+      saturation: getVal('sat'),
+      brightness: getVal('bright'),
+      contrast: getVal('contrast'),
+      channel: document.getElementById('channel')?.value
+    })
+  },
+  {
+    id: 'compression', name: 'Compression', icon: '⊟',
+    desc: 'JPEG quality reduction',
+    controls: () => `<div class="ctrl-group">
+      <div class="ctrl-label">JPEG Quality <span class="ctrl-val" id="vQuality">10</span>%</div>
+      ${slider('quality',1,95,10,1,'vQuality')}
+      <div style="margin-top:8px;font-size:10px;color:var(--muted);">Lower = more compression artifacts</div>
+    </div>`,
+    params: () => ({ quality: Math.round(getVal('quality')) })
+  }
+];
+
+// ────────────────────────────────
+// HELPERS
+// ────────────────────────────────
+function slider(id, min, max, val, step, valId) {
+  return `<input type="range" id="${id}" min="${min}" max="${max}" value="${val}" step="${step}"
+    oninput="document.getElementById('${valId}').textContent=parseFloat(this.value).toFixed(step<1?2:0)">`;
+}
+
+function radio(name, val, label, checked=false) {
+  const sel = checked ? ' selected' : '';
+  return `<label class="ctrl-radio${sel}" onclick="this.parentNode.querySelectorAll('.ctrl-radio').forEach(r=>r.classList.remove('selected'));this.classList.add('selected')">
+    <input type="radio" name="${name}" value="${val}" ${checked?'checked':''}><div class="radio-dot"></div><span class="radio-label">${label}</span>
+  </label>`;
+}
+
+function getVal(id) { return parseFloat(document.getElementById(id)?.value || 0); }
+function getRadio(name) { return document.querySelector(`input[name="${name}"]:checked`)?.value; }
+
+// ────────────────────────────────
+// STATE
+// ────────────────────────────────
+let originalImage = null;
+let resultImage = null;
+let currentOp = null;
+let history = [];
+let viewMode = 'split';
+
+// ────────────────────────────────
+// INIT
+// ────────────────────────────────
+window.addEventListener('load', () => {
+  const img = sessionStorage.getItem('pfImage');
+  if (img) {
+    originalImage = img;
+    const el = document.getElementById('origImg');
+    el.src = img;
+    el.style.display = 'block';
+    document.getElementById('origPlaceholder').style.display = 'none';
+
+    // add to history
+    addHistory(img, 'original');
+  }
+  buildOpList();
+});
+
+function buildOpList() {
+  const list = document.getElementById('opList');
+  list.innerHTML = OPERATIONS.map(op => `
+    <div class="op-item" id="op_${op.id}" onclick="selectOp('${op.id}')">
+      <div class="op-icon">${op.icon}</div>
+      <div class="op-name">${op.name}</div>
+    </div>
+  `).join('');
+}
+
+function selectOp(id) {
+  currentOp = OPERATIONS.find(o => o.id === id);
+  if (!currentOp) return;
+
+  document.querySelectorAll('.op-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('op_' + id).classList.add('active');
+
+  document.getElementById('activeOpLabel').textContent = currentOp.name;
+  document.getElementById('ctrlTitle').textContent = currentOp.name;
+  document.getElementById('ctrlBody').innerHTML = currentOp.controls();
+  document.getElementById('applyBtn').disabled = false;
+}
+
+// ────────────────────────────────
+// APPLY
+// ────────────────────────────────
+async function applyOperation() {
+  if (!currentOp || !originalImage) return;
+
+  const params = currentOp.params();
+  const srcImage = resultImage || originalImage;
+
+  setLoading(true);
+  setStatus('processing');
+
+  try {
+    const resp = await fetch('/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        operation: currentOp.id,
+        params,
+        image: srcImage
+      })
+    });
+
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      resultImage = data.result;
+      const el = document.getElementById('resultImg');
+      el.src = resultImage;
+      el.style.display = 'block';
+      document.getElementById('resultPlaceholder').style.display = 'none';
+      document.getElementById('resultDot').style.background = 'var(--accent)';
+      addHistory(resultImage, currentOp.name);
+      setStatus('done');
+      showToast('✓ ' + currentOp.name + ' applied');
+    } else {
+      showToast('Error: ' + data.message, true);
+      setStatus('');
+    }
+  } catch (e) {
+    showToast('Network error', true);
+    setStatus('');
+  }
+
+  setLoading(false);
+}
+
+// ────────────────────────────────
+// VIEW MODES
+// ────────────────────────────────
+function setView(mode) {
+  viewMode = mode;
+  ['btnSplit','btnOriginal','btnResult'].forEach(b => document.getElementById(b).classList.remove('active'));
+
+  const po = document.getElementById('panelOrig');
+  const pr = document.getElementById('panelResult');
+  const pd = document.getElementById('panelDivider');
+
+  if (mode === 'split') {
+    po.style.display = ''; pr.style.display = ''; pd.style.display = '';
+    document.getElementById('btnSplit').classList.add('active');
+  } else if (mode === 'original') {
+    po.style.display = ''; pr.style.display = 'none'; pd.style.display = 'none';
+    document.getElementById('btnOriginal').classList.add('active');
+  } else {
+    po.style.display = 'none'; pr.style.display = ''; pd.style.display = 'none';
+    document.getElementById('btnResult').classList.add('active');
+  }
+}
+
+// ────────────────────────────────
+// HISTORY
+// ────────────────────────────────
+function addHistory(imgData, label) {
+  history.push({ img: imgData, label });
+  const container = document.getElementById('histItems');
+  const idx = history.length - 1;
+
+  container.querySelectorAll('.hist-item').forEach(el => el.classList.remove('current'));
+
+  const div = document.createElement('div');
+  div.className = 'hist-item current';
+  div.dataset.idx = idx;
+  div.innerHTML = `<img src="${imgData}" alt="${label}"><div class="hist-name">${label}</div>`;
+  div.onclick = () => {
+    resultImage = history[idx].img;
+    document.getElementById('resultImg').src = resultImage;
+    document.getElementById('resultImg').style.display = 'block';
+    document.getElementById('resultPlaceholder').style.display = 'none';
+    container.querySelectorAll('.hist-item').forEach(el => el.classList.remove('current'));
+    div.classList.add('current');
+  };
+  container.appendChild(div);
+}
+
+// ────────────────────────────────
+// DOWNLOAD
+// ────────────────────────────────
+function downloadResult() {
+  const src = resultImage || originalImage;
+  if (!src) return;
+  const a = document.createElement('a');
+  a.href = src;
+  a.download = 'pixelforge_' + (currentOp?.id || 'image') + '.png';
+  a.click();
+}
+
+// ────────────────────────────────
+// UI HELPERS
+// ────────────────────────────────
+function setLoading(show) {
+  document.getElementById('loadingOverlay').classList.toggle('show', show);
+  document.getElementById('applyBtn').disabled = show;
+}
+
+function setStatus(state) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot' + (state ? ' ' + state : '');
+}
+
+function showToast(msg, err=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (err ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>

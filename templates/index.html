@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelForge — Image Processing Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7fff6e;
+    --accent2: #ff6b6b;
+    --accent3: #6ebbff;
+    --text: #e8e8f0;
+    --muted: #6b6b7e;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(127,255,110,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(127,255,110,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .noise {
+    position: fixed;
+    inset: 0;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  .logo {
+    font-family: var(--font-display);
+    font-size: clamp(48px, 8vw, 96px);
+    font-weight: 800;
+    letter-spacing: -3px;
+    line-height: 1;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent3) 50%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradShift 4s ease infinite alternate;
+  }
+
+  @keyframes gradShift {
+    from { filter: hue-rotate(0deg); }
+    to { filter: hue-rotate(30deg); }
+  }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 60px;
+  }
+
+  .upload-zone {
+    width: 100%;
+    max-width: 600px;
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    background: var(--surface);
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: transparent;
+    background: #0e0e16;
+  }
+
+  .upload-zone:hover::before, .upload-zone.dragover::before {
+    opacity: 1;
+  }
+
+  .upload-icon {
+    font-size: 64px;
+    margin-bottom: 20px;
+    display: block;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .upload-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  #fileInput { display: none; }
+
+  .preview-wrap {
+    display: none;
+    width: 100%;
+    max-width: 600px;
+    margin-top: 32px;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .preview-wrap.show { display: flex; }
+
+  .preview-img {
+    width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .file-info {
+    display: flex;
+    gap: 20px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .file-info span { color: var(--accent); }
+
+  .btn-launch {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    padding: 16px 48px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-launch:hover {
+    background: #fff;
+    transform: scale(1.03);
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    margin-bottom: 40px;
+  }
+
+  .ops-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    max-width: 600px;
+    margin-top: 24px;
+  }
+
+  .op-tag {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .op-tag:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="page">
+  <div class="badge">Python · OpenCV · Pillow · NumPy · SciPy</div>
+  <div class="logo">PixelForge</div>
+  <div class="tagline">Image Processing Laboratory</div>
+
+  <label class="upload-zone" id="dropZone">
+    <span class="upload-icon">⬡</span>
+    <div class="upload-title">Drop image here</div>
+    <div class="upload-sub">or click to browse &nbsp;·&nbsp; PNG, JPG, WEBP, BMP</div>
+    <input type="file" id="fileInput" accept="image/*">
+  </label>
+
+  <div class="preview-wrap" id="previewWrap">
+    <img id="previewImg" class="preview-img" alt="preview">
+    <div class="file-info" id="fileInfo"></div>
+    <button class="btn-launch" id="launchBtn">Open in Studio →</button>
+  </div>
+
+  <div class="ops-preview">
+    <div class="op-tag">Grayscale</div>
+    <div class="op-tag">Blur</div>
+    <div class="op-tag">Sharpen</div>
+    <div class="op-tag">Edge Detection</div>
+    <div class="op-tag">Histogram EQ</div>
+    <div class="op-tag">Sampling</div>
+    <div class="op-tag">Quantization</div>
+    <div class="op-tag">FFT Lowpass</div>
+    <div class="op-tag">Restoration</div>
+    <div class="op-tag">Color Processing</div>
+    <div class="op-tag">Compression</div>
+  </div>
+</div>
+
+<script>
+  let imageData = null;
+
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const previewWrap = document.getElementById('previewWrap');
+  const previewImg = document.getElementById('previewImg');
+  const fileInfo = document.getElementById('fileInfo');
+  const launchBtn = document.getElementById('launchBtn');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      imageData = e.target.result;
+      previewImg.src = imageData;
+      previewWrap.classList.add('show');
+      const img = new Image();
+      img.onload = () => {
+        fileInfo.innerHTML = `<div>${file.name}</div><div><span>${img.width}×${img.height}</span> px</div><div><span>${(file.size/1024).toFixed(0)}</span> KB</div>`;
+      };
+      img.src = imageData;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  launchBtn.addEventListener('click', () => {
+    if (imageData) {
+      sessionStorage.setItem('pfImage', imageData);
+      window.location.href = '/studio';
+    }
+  });
+</script>
+</body>
+</html>
